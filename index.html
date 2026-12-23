@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#06366a"><title>PRISA LUDO V2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#061a35;color:#fff;font-family:Arial, sans-serif}
+.app{max-width:760px;margin:auto;padding:10px;background:radial-gradient(ellipse at 50% 38%,#164d82 0,#092d59 48%,#04152d 100%);min-height:100vh}
+.top{display:flex;justify-content:space-between;align-items:center;padding:8px 4px 12px}.brand{font-size:24px;font-weight:1000;letter-spacing:2px;font-style:italic;text-shadow:0 2px 3px #0008}.brand b{color:#ffd45b}.tag{font-size:11px;font-weight:bold;border:1px solid #ffffff50;border-radius:20px;padding:9px 12px;background:#ffffff14}
+.arena{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px}
+.player{display:flex;align-items:center;gap:7px;padding:7px;border:1px solid #f8d55b88;border-radius:11px;background:linear-gradient(120deg,#0750a2,#092b58);min-height:62px;box-shadow:0 3px 7px #0005;position:relative}
+.player.active{outline:2px solid #ffe16a;box-shadow:0 0 12px #ffdf5c88}
+.flag{font-size:20px}.avatar{width:40px;height:40px;border:2px solid #fff9;border-radius:8px;background:linear-gradient(135deg,#f5d9b5,#8b5234);display:grid;place-items:center;font-size:22px;flex-shrink:0}
+.info{min-width:0;flex:1}.name{font-size:12px;font-weight:800;white-space:nowrap}.level{font-size:10px;color:#d6e9ff;margin-top:2px}.coins{font-size:10px;color:#ffdb68;margin-top:3px}
+.mini{display:flex;gap:3px}.pip{width:8px;height:8px;border-radius:50%;background:#38d66e;border:1px solid #fff8}
+.board-shell{padding:5px;background:linear-gradient(135deg,#3d8bc1,#082e58);border:1px solid #ffffff4d;border-radius:14px;box-shadow:0 8px 20px #0008}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1;background:#fff;touch-action:manipulation;border-radius:3px}
+.bottom{display:flex;gap:8px;align-items:center;margin-top:10px}.turnbox{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:#122f54;border:1px solid #ffffff35;border-radius:13px;padding:9px}
+.die{width:47px;height:47px;border-radius:10px;background:linear-gradient(145deg,#fff,#c9d6e2);color:#18314c;display:grid;place-items:center;font-size:32px;font-weight:900;box-shadow:0 4px 0 #7e91a6;flex-shrink:0}
+.message{font-size:12px;line-height:1.35;color:#e6f2ff}.roll{border:0;border-radius:12px;padding:17px 15px;background:linear-gradient(#ffe98a,#ffbd31);color:#3a2600;font-weight:1000;box-shadow:0 4px 0 #a86a13;font-size:14px;min-width:112px}
+.actions{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}.actions button{background:#122f54;color:#fff;border:1px solid #ffffff42;border-radius:20px;padding:9px 12px;font-size:10px;font-weight:800}
+.footer{text-align:center;color:#b9d3ee;font-size:10px;line-height:1.5;margin:12px 4px}
+.modal{display:none;position:fixed;inset:0;background:#000b;z-index:5;align-items:center;justify-content:center;padding:20px}.modal.show{display:flex}.dialog{max-width:330px;width:100%;background:#102f55;border:1px solid #ffffff55;border-radius:16px;padding:18px}.dialog h3{margin:0 0 8px}.dialog p{font-size:13px;line-height:1.5;color:#dcecff}.dialog button{padding:10px 18px;border:0;border-radius:10px;background:#ffd45b;font-weight:bold}
+@media(max-width:380px){.app{padding:7px}.brand{font-size:20px}.player{padding:5px;gap:5px}.avatar{width:34px;height:34px}.name{font-size:10px}.roll{min-width:96px;padding:15px 9px}.message{font-size:11px}}
+</style></head>
+<body><main class="app">
+<header class="top"><div class="brand">PRISA <b>LUDO</b></div><div class="tag">OFFLINE • CLASSIC</div></header>
+<section class="arena" id="players"></section>
+<div class="board-shell"><canvas id="board" width="600" height="600" aria-label="Ludo board"></canvas></div>
+<section class="bottom"><div class="turnbox"><div class="die" id="die">⚄</div><div class="message" id="msg">Blue ki baari. Dice roll karo.</div></div><button class="roll" id="roll">ROLL DICE</button></section>
+<nav class="actions"><button id="rules">GAME RULES</button><button id="new">NEW GAME</button><button id="test">PRIVATE TEST: OFF</button></nav>
+<div class="footer">PRISA LUDO V2 • OFFLINE PROTOTYPE<br>Board and player layout redesigned. Remote controller and full custom rules are still in development.</div>
+</main>
+<div class="modal" id="modal"><div class="dialog"><h3>PRISA LUDO RULES</h3><p id="ruletext">Classic local Ludo prototype. Roll a 6 to bring a token out. Tap a movable token after rolling. Private test mode is for local testing only.</p><button id="close">CLOSE</button></div></div>
+<script>
+const cvs=document.getElementById('board'),ctx=cvs.getContext('2d'),S=600,C=40;
+const colors=['#159fdb','#e9273e','#079653','#ffd51c'],names=['Albania','Kabir','Nigeria','Vikash'],flags=['🇦🇱','🌐','🇳🇬','🇮🇳'],icons=['🌹','👨🏻','👤','👨🏻'];
+const starts=[0,13,26,39],players=document.getElementById('players'),msg=document.getElementById('msg'),die=document.getElementById('die'),rollBtn=document.getElementById('roll');
+let turn=0,dice=null,chosen=null,test=false,positions=Array.from({length:4},()=>[-1,-1,-1,-1]),hasCaptured=[false,false,false,false],animating=false;
+const track=[];
+for(let x=1;x<=5;x++)track.push([6,x]);
+track.push([5,6],[4,6],[3,6],[2,6],[1,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0],[6,1],[6,2],[6,3],[6,4],[6,5],[7,5],[7,6]);
+const bases=[[[1.8,1.8],[4.2,1.8],[1.8,4.2],[4.2,4.2]],[[10.8,1.8],[13.2,1.8],[10.8,4.2],[13.2,4.2]],[[10.8,10.8],[13.2,10.8],[10.8,13.2],[13.2,13.2]],[[1.8,10.8],[4.2,10.8],[1.8,13.2],[4.2,13.2]]];
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x*C,y*C,w*C,h*C);ctx.strokeStyle='#aebbc4';ctx.lineWidth=1;ctx.strokeRect(x*C,y*C,w*C,h*C)}
+function drawBoard(){
+ ctx.clearRect(0,0,S,S);ctx.fillStyle='#fff';ctx.fillRect(0,0,S,S);
+ // corner bases
+ [[0,0],[9,0],[9,9],[0,9]].forEach(([x,y],p)=>{rect(x,y,6,6,colors[p]);ctx.fillStyle='#fff';ctx.fillRect((x+.8)*C,(y+.8)*C,4.4*C,4.4*C);ctx.strokeStyle='#dce4e9';ctx.strokeRect((x+.8)*C,(y+.8)*C,4.4*C,4.4*C)});
+ // central track cells grid
+ for(let r=0;r<15;r++)for(let c=0;c<15;c++){
+  const inBase=(r<6&&c<6)||(r<6&&c>8)||(r>8&&c<6)||(r>8&&c>8);
+  const isCenter=r>=6&&r<=8&&c>=6&&c<=8;
+  if(!inBase&&!isCenter){rect(c,r,1,1,'#fff')}
+ }
+ // track path highlights
+ track.forEach(([r,c],i)=>{ctx.fillStyle=(i%13===0)?'#fff2c5':'#fff';ctx.fillRect(c*C+1,r*C+1,C-2,C-2);ctx.strokeStyle='#b9c5ce';ctx.strokeRect(c*C,r*C,C,C)});
+ // coloured home lanes
+ const lanes=[[[7,1],[7,2],[7,3],[7,4],[7,5]],[[1,7],[2,7],[3,7],[4,7],[5,7]],[[13,7],[12,7],[11,7],[10,7],[9,7]],[[7,13],[7,12],[7,11],[7,10],[7,9]]];
+ lanes.forEach((lane,p)=>lane.forEach(([r,c])=>{ctx.fillStyle=colors[p];ctx.fillRect(c*C+1,r*C+1,C-2,C-2)}));
+ // safe stars
+ [[6,2],[2,8],[8,12],[12,6],[6,13],[13,8],[8,1],[1,6]].forEach(([r,c])=>{ctx.fillStyle='#fff';ctx.font='25px Arial';ctx.textAlign='center';ctx.fillText('☆',c*C+20,r*C+27)});
+ // center triangles
+ const cx=300,cy=300;[[colors[0],[[260,260],[300,300],[260,340]]],[colors[1],[[260,260],[340,260],[300,300]]],[colors[2],[[340,260],[340,340],[300,300]]],[colors[3],[[260,340],[300,300],[340,340]]]].forEach(([col,pts])=>{ctx.beginPath();ctx.moveTo(...pts[0]);pts.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle=col;ctx.fill()});
+ // home circles
+ bases.forEach((base,p)=>base.forEach(([x,y],i)=>{ctx.beginPath();ctx.arc(x*C,y*C,18,0,Math.PI*2);ctx.fillStyle='#eef3f7';ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=colors[p];ctx.stroke()}));
+ drawTokens();
+}
+function cellPos(p,s){if(s<0)return bases[p][0];if(s<52){let [r,c]=track[(s+starts[p])%52];return [c+.5,r+.5]}let lane=[[[1.5,7.5],[2.5,7.5],[3.5,7.5],[4.5,7.5],[5.5,7.5],[6.5,7.5]],[[7.5,1.5],[7.5,2.5],[7.5,3.5],[7.5,4.5],[7.5,5.5],[7.5,6.5]],[[13.5,7.5],[12.5,7.5],[11.5,7.5],[10.5,7.5],[9.5,7.5],[8.5,7.5]],[[7.5,13.5],[7.5,12.5],[7.5,11.5],[7.5,10.5],[7.5,9.5],[7.5,8.5]]][p];return lane[Math.min(5,s-52)]}
+function drawTokens(){
+ positions.forEach((arr,p)=>arr.forEach((s,i)=>{let [x,y]=cellPos(p,s);let px=x*C,py=y*C;ctx.beginPath();ctx.arc(px,py,13,0,Math.PI*2);ctx.fillStyle=colors[p];ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();ctx.beginPath();ctx.arc(px,py,7,0,Math.PI*2);ctx.strokeStyle='#ffffffa8';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 9px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(i+1,px,py);if(chosen&&chosen.p===p&&chosen.i===i){ctx.beginPath();ctx.arc(px,py,18,0,Math.PI*2);ctx.strokeStyle='#ffe36a';ctx.lineWidth=3;ctx.stroke()}}));
+}
+function renderPlayers(){players.innerHTML='';[0,1,2,3].forEach(p=>{let d=document.createElement('div');d.className='player'+(turn===p?' active':'');d.innerHTML=`<div class="flag">${flags[p]}</div><div class="avatar">${icons[p]}</div><div class="info"><div class="name">${names[p]}</div><div class="level">Lvl ${p+1} • ${positions[p].filter(v=>v>=0).length}/4 tokens</div><div class="coins">🪙 ${(2840+p*630).toLocaleString('en-IN')}</div></div><div class="mini"><i class="pip"></i><i class="pip"></i><i class="pip"></i></div>`;players.append(d)})}
+function say(t){msg.textContent=t}
+function next(){turn=(turn+1)%4;dice=null;chosen=null;die.textContent='⚄';rollBtn.textContent='ROLL DICE';rollBtn.onclick=rollDice;renderPlayers();drawBoard();say(names[turn]+' ki baari. Dice roll karo.')}
+function rollDice(){if(dice!==null||animating)return;dice=test?Number(prompt('Private test dice: 1 se 6 enter karo')):Math.floor(Math.random()*6)+1;if(!Number.isInteger(dice)||dice<1||dice>6){dice=null;return}die.textContent=['','⚀','⚁','⚂','⚃','⚄','⚅'][dice];say(names[turn]+' ko '+dice+' mila. Goti select karo.');let can=positions[turn].some(s=>s<0?dice===6:s+dice<=57);if(!can){setTimeout(next,950);return} }
+function tapBoard(e){if(dice===null||animating)return;const b=cvs.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*15,y=(e.clientY-b.top)/b.height*15;let best=null,dist=99;positions[turn].forEach((s,i)=>{let [tx,ty]=cellPos(turn,s);let d=Math.hypot(x-tx,y-ty);if(d<.65&&d<dist){dist=d;best=i}});if(best===null){say('Apni highlighted goti par tap karo.');return}let s=positions[turn][best];if(s<0&&dice!==6){say('Goti nikalne ke liye 6 chahiye.');return}if(s>=0&&s+dice>57){say('Exact number chahiye HOME pahunchne ke liye.');return}chosen={p:turn,i:best};positions[turn][best]=s<0?0:s+dice;
+let absolute=(positions[turn][best]+starts[turn])%52;
+if(positions[turn][best]<52){for(let p=0;p<4;p++)if(p!==turn)positions[p].forEach((v,j)=>{if(v>=0&&v<52&&(v+starts[p])%52===absolute){positions[p][j]=-1;hasCaptured[turn]=true;say('GOTI CAPTURE! HOME rule unlocked.')}})}
+if(positions[turn][best]===57)say(names[turn]+' ki goti HOME pahunch gayi!');
+renderPlayers();drawBoard();if(dice===6){dice=null;chosen=null;die.textContent='⚄';say('6 mila! '+names[turn]+' dobara roll kar sakta hai.')}else next();}
+cvs.addEventListener('click',tapBoard);rollBtn.onclick=rollDice;
+document.getElementById('new').onclick=()=>{turn=0;dice=null;chosen=null;positions=Array.from({length:4},()=>[-1,-1,-1,-1]);hasCaptured=[false,false,false,false];die.textContent='⚄';rollBtn.textContent='ROLL DICE';rollBtn.onclick=rollDice;renderPlayers();drawBoard();say('New game! Blue ki baari.')};
+document.getElementById('test').onclick=()=>{test=!test;document.getElementById('test').textContent='PRIVATE TEST: '+(test?'ON':'OFF');say(test?'Private test mode ON: dice number manually set hoga.':'Normal dice mode ON.')};
+document.getElementById('rules').onclick=()=>document.getElementById('modal').classList.add('show');document.getElementById('close').onclick=()=>document.getElementById('modal').classList.remove('show');
+renderPlayers();drawBoard();
+</script></body></html>
